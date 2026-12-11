@@ -1,0 +1,120 @@
+{
+  "version": 2,
+  "timezone": "Asia/Seoul",
+  "date_format": "YYYY-MM-DD",
+  "timestamp_format": "ISO 8601",
+  "duration_unit": "minutes",
+  "tables": {
+    "plans": {
+      "primary_key": "id",
+      "columns": [
+        "id",
+        "title",
+        "start_date",
+        "end_date",
+        "priority",
+        "success_criteria",
+        "estimated_minutes",
+        "original",
+        "source_review_id",
+        "created_at",
+        "deleted_at",
+        "improvement"
+      ]
+    },
+    "plan_versions": {
+      "primary_key": "id",
+      "columns": [
+        "id",
+        "plan_id",
+        "snapshot",
+        "created_at"
+      ],
+      "foreign_keys": {
+        "plan_id": "plans.id"
+      }
+    },
+    "tasks": {
+      "primary_key": "id",
+      "columns": [
+        "id",
+        "plan_id",
+        "title",
+        "due_date",
+        "priority",
+        "tags",
+        "success_criteria",
+        "estimated_minutes",
+        "done",
+        "created_at",
+        "deleted_at"
+      ],
+      "foreign_keys": {
+        "plan_id": "plans.id"
+      }
+    },
+    "execution_logs": {
+      "primary_key": "id",
+      "columns": [
+        "id",
+        "task_id",
+        "status",
+        "started_at",
+        "ended_at",
+        "actual_minutes",
+        "block_reason",
+        "created_at",
+        "deleted_at"
+      ],
+      "foreign_keys": {
+        "task_id": "tasks.id"
+      }
+    },
+    "completions": {
+      "primary_key": "id",
+      "columns": [
+        "id",
+        "task_id",
+        "execution_log_id",
+        "completed_at",
+        "undone_at"
+      ],
+      "foreign_keys": {
+        "task_id": "tasks.id",
+        "execution_log_id": "execution_logs.id"
+      },
+      "unique_active": "task_id where undone_at is null"
+    },
+    "reviews": {
+      "primary_key": "id",
+      "columns": [
+        "id",
+        "plan_id",
+        "improvement",
+        "created_at",
+        "updated_at"
+      ],
+      "foreign_keys": {
+        "plan_id": "plans.id"
+      }
+    },
+    "pds_revision": {
+      "primary_key": "id",
+      "columns": [
+        "id",
+        "revision"
+      ]
+    }
+  },
+  "aggregation": {
+    "planned": "nondeleted tasks in selected plan",
+    "completed": "current done status",
+    "overdue": "incomplete tasks with due_date before Seoul today",
+    "blocked": "distinct tasks with nondeleted execution log containing block reason",
+    "estimated": "sum estimated_minutes",
+    "actual": "sum actual_minutes of nondeleted linked logs",
+    "delta": "actual minus estimated",
+    "empty": 0
+  },
+  "access": "server-only database credentials; public unauthenticated application"
+}
