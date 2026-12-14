@@ -18,6 +18,7 @@ $$;
 create function public.pds_write_user(uid uuid,payload jsonb, expected bigint) returns jsonb language plpgsql set search_path='' as $$
 declare x jsonb; rev bigint; old_done boolean; new_done boolean; st timestamptz; en timestamptz; mins integer; logid text;
 begin
+ perform pg_advisory_xact_lock(70607);
  insert into public.pds_user_revision(owner_id) values(uid) on conflict do nothing;
  select revision into rev from public.pds_user_revision where owner_id=uid for update;
  if exists(select 1 from jsonb_array_elements(payload->'plans') x join public.plans p on p.id=x->>'id' where p.owner_id is distinct from uid) or exists(select 1 from jsonb_array_elements(payload->'tasks') x join public.tasks t on t.id=x->>'id' join public.plans p on p.id=t.plan_id where p.owner_id is distinct from uid) or exists(select 1 from jsonb_array_elements(payload->'logs') x join public.execution_logs l on l.id=x->>'id' join public.tasks t on t.id=l.task_id join public.plans p on p.id=t.plan_id where p.owner_id is distinct from uid) then raise exception 'forbidden' using errcode='42501'; end if;
