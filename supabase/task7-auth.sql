@@ -1,6 +1,14 @@
 begin;
 alter table public.plans add column owner_id uuid references auth.users(id);
+do $ begin
+ if not exists(select 1 from auth.users where id='REPLACE_WITH_OWNER_UID'::uuid) then raise exception 'Migration owner missing'; end if;
+end $;
+alter table public.plans disable trigger pds_version;
+update public.plans set owner_id='REPLACE_WITH_OWNER_UID'::uuid where owner_id is null;
+alter table public.plans enable trigger pds_version;
+alter table public.plans alter column owner_id set not null;
 create table public.pds_user_revision(owner_id uuid primary key references auth.users(id), revision bigint not null default 0);
+insert into public.pds_user_revision(owner_id,revision) select 'REPLACE_WITH_OWNER_UID'::uuid,revision from public.pds_revision where id=1;
 create table public.pds_sessions(token_hash text primary key, owner_id uuid not null references auth.users(id), expires_at timestamptz not null);
 alter table public.pds_user_revision enable row level security;
 alter table public.pds_sessions enable row level security;
@@ -21,7 +29,7 @@ begin
  perform pg_advisory_xact_lock(70607);
  insert into public.pds_user_revision(owner_id) values(uid) on conflict do nothing;
  select revision into rev from public.pds_user_revision where owner_id=uid for update;
- if exists(select 1 from jsonb_array_elements(payload->'plans') x join public.plans p on p.id=x->>'id' where p.owner_id is distinct from uid) or exists(select 1 from jsonb_array_elements(payload->'tasks') x join public.tasks t on t.id=x->>'id' join public.plans p on p.id=t.plan_id where p.owner_id is distinct from uid) or exists(select 1 from jsonb_array_elements(payload->'logs') x join public.execution_logs l on l.id=x->>'id' join public.tasks t on t.id=l.task_id join public.plans p on p.id=t.plan_id where p.owner_id is distinct from uid) then raise exception 'forbidden' using errcode='42501'; end if;
+ if exists(select 1 from jsonb_array_elements(payload->'plans') as item(value) join public.plans p on p.id=item.value->>'id' where p.owner_id is distinct from uid) or exists(select 1 from jsonb_array_elements(payload->'tasks') as item(value) join public.tasks t on t.id=item.value->>'id' join public.plans p on p.id=t.plan_id where p.owner_id is distinct from uid) or exists(select 1 from jsonb_array_elements(payload->'logs') as item(value) join public.execution_logs l on l.id=item.value->>'id' join public.tasks t on t.id=l.task_id join public.plans p on p.id=t.plan_id where p.owner_id is distinct from uid) then raise exception 'forbidden' using errcode='42501'; end if;
  if rev <> expected then raise exception 'revision conflict' using errcode='40001'; end if;
  for x in select value from jsonb_array_elements(payload->'plans') loop
  insert into public.plans(owner_id,id,title,start_date,end_date,original,improvement,deleted_at)
